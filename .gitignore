@@ -1,0 +1,13 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+.DS_Store
+
+# Downloaded by tools/prepare_pretrained_lm.sh; never commit the 153 MB model.
+app/src/main/assets/neural/*.onnx
+app/src/main/assets/neural/tokenizer.json
+
+# Generated from pinned NAIST-JDIC by tools/prepare_large_dictionary.sh.
+app/src/main/assets/jp_naist_dictionary.tsv

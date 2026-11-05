@@ -1,0 +1,14 @@
+PASS endpoint coverage survives many long homophones
+PASS rolling windows cover every target once and retain context
+PASS particle and longer lexical boundary both survive
+PASS registered name participates inside a sentence
+PASS learned name participates inside a sentence
+PASS long user word is not limited to dictionary scan length
+  long top5=[今日は東京に行って明日は京都に行きます, 今日は東京に行って明日は教徒に行きます, 今日は東京に行って明日破鏡とに行きます, 今日は東京に行って明日は今日とに行きます, キョウハトウキョウニイッテアシタハキョウトニイキマス]
+PASS long conversion completes deterministically with unique candidates
+PASS missing neural model retains local candidates
+PASS interruption aborts conversion
+PASS learning clear removes new segment index
+10 regression groups passed
+
+Scope: JVM harness, Android service fakes; no device or full APK test.

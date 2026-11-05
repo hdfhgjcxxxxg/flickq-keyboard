@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.flickq.keyboard.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+
+    <!-- Stable subtype IDs let Android remember which FlickQ language the user
+         selected from the system keyboard picker. -->
+    <subtype
+        android:label="@string/subtype_japanese"
+        android:languageTag="ja-JP"
+        android:imeSubtypeLocale="ja_JP"
+        android:imeSubtypeMode="keyboard"
+        android:subtypeId="1001" />
+
+    <subtype
+        android:label="@string/subtype_english"
+        android:languageTag="en-GB"
+        android:imeSubtypeLocale="en_GB"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeExtraValue="AsciiCapable"
+        android:subtypeId="1002" />
+</input-method>

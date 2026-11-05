@@ -1,0 +1,41 @@
+{
+  "dataset": "HuggingFaceFW/fineweb-2",
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "target_words": 2000000000,
+  "words": 2005540731,
+  "utf16_units": 4116454522,
+  "documents": 2878594,
+  "rows_seen": 2909000,
+  "duplicates": 2,
+  "heldout": 28990,
+  "filtered": 1414,
+  "checkpoint": "checkpoint-0002909000.npy",
+  "completed": true,
+  "sources": [
+    {
+      "path": "data/jpn_Jpan/train/000_00000.parquet",
+      "sha256": "7b049453830d0e91806744d1860d094be533ad43864cd1e6e076c21b95e25e74",
+      "bytes": 4844435070
+    },
+    {
+      "path": "data/jpn_Jpan/train/000_00001.parquet",
+      "sha256": "f78775f856444e9c901955499a585a797dcbea624f11e1187483f7be1daffbc3",
+      "bytes": 4844331379
+    }
+  ],
+  "elapsed_seconds": 805.6405080520001,
+  "totals": [
+    4113575928,
+    4110697334,
+    4107818740,
+    4104940146,
+    2005540731,
+    1739057499,
+    1514281599
+  ],
+  "words_per_second_this_run": 2455738.9878732734,
+  "artifacts": {
+    "jp_billion_char_lm.bin": "aa779bfa5606bc84bf0cfb23711cf4283139ca92a929df1e77f882c0224f92bd",
+    "jp_billion_word_lm.bin": "7151de1970b597701947d1258d2100d9e36bff5aea6cec608893f7710acf0b92"
+  }
+}

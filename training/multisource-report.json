@@ -1,0 +1,8 @@
+{
+  "dolly_records_without_input": 10417,
+  "training_lines": 27341,
+  "training_utf16_units": 2002957,
+  "new_neologd_pairs": 40000,
+  "dolly_sha256": "f4f814b77074a864ed15859b354470b10b8d970647165dc4e2ed08a6ff139417",
+  "neologd_sha256": "471ae4ac077a7d5f5b40ac5c3d097cdf5d658a71b1cc042db5bdb176790ba2c5"
+}

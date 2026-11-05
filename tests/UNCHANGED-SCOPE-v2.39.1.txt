@@ -1,0 +1,9 @@
+Modified existing files:
+app/src/main/java/com/flickq/keyboard/FluencyJapaneseEngine.kt
+app/src/main/java/com/flickq/keyboard/PretrainedJapaneseNeuralReranker.kt
+app/build.gradle.kts
+termux/install-apk.sh
+AUTO.sh
+README.md
+All other files from the input source ZIP are byte-identical.
+New files: HybridSearchSupport.kt, release notes and test harness.

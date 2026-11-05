@@ -1,0 +1,68 @@
+{"words": 33716250, "documents": 48425, "rows_seen": 49000, "duplicates": 0, "heldout": 536, "elapsed_seconds": 17.233058838000034, "completed": false}
+{"words": 65170005, "documents": 96917, "rows_seen": 98000, "duplicates": 0, "heldout": 1023, "elapsed_seconds": 28.696241728000075, "completed": false}
+{"words": 97683365, "documents": 145372, "rows_seen": 147000, "duplicates": 0, "heldout": 1547, "elapsed_seconds": 40.532498446000034, "completed": false}
+{"words": 128899967, "documents": 193887, "rows_seen": 196000, "duplicates": 0, "heldout": 2006, "elapsed_seconds": 51.91721481400003, "completed": false}
+{"words": 159806662, "documents": 242380, "rows_seen": 245000, "duplicates": 0, "heldout": 2496, "elapsed_seconds": 65.20420892300007, "completed": false}
+{"words": 192200230, "documents": 290915, "rows_seen": 294000, "duplicates": 0, "heldout": 2936, "elapsed_seconds": 78.05178319300006, "completed": false}
+{"words": 224403326, "documents": 339405, "rows_seen": 343000, "duplicates": 0, "heldout": 3423, "elapsed_seconds": 91.08079667700002, "completed": false}
+{"words": 256757280, "documents": 387887, "rows_seen": 392000, "duplicates": 0, "heldout": 3925, "elapsed_seconds": 104.64750551100002, "completed": false}
+{"words": 291442881, "documents": 436332, "rows_seen": 441000, "duplicates": 0, "heldout": 4443, "elapsed_seconds": 118.26733045700001, "completed": false}
+{"words": 325985373, "documents": 484838, "rows_seen": 490000, "duplicates": 0, "heldout": 4915, "elapsed_seconds": 131.41959742800003, "completed": false}
+{"words": 360177540, "documents": 533347, "rows_seen": 539000, "duplicates": 0, "heldout": 5381, "elapsed_seconds": 144.884371242, "completed": false}
+{"words": 394217773, "documents": 581861, "rows_seen": 588000, "duplicates": 0, "heldout": 5828, "elapsed_seconds": 157.005787289, "completed": false}
+{"words": 427913307, "documents": 630319, "rows_seen": 637000, "duplicates": 0, "heldout": 6347, "elapsed_seconds": 169.96981473, "completed": false}
+{"words": 462255759, "documents": 678808, "rows_seen": 686000, "duplicates": 0, "heldout": 6828, "elapsed_seconds": 182.91379641100008, "completed": false}
+{"words": 497722104, "documents": 727278, "rows_seen": 735000, "duplicates": 1, "heldout": 7345, "elapsed_seconds": 196.49963176, "completed": false}
+{"words": 535334432, "documents": 775731, "rows_seen": 784000, "duplicates": 1, "heldout": 7866, "elapsed_seconds": 211.13290607200003, "completed": false}
+{"words": 570784514, "documents": 824239, "rows_seen": 833000, "duplicates": 1, "heldout": 8344, "elapsed_seconds": 225.88264080300002, "completed": false}
+{"words": 607766112, "documents": 872693, "rows_seen": 882000, "duplicates": 1, "heldout": 8869, "elapsed_seconds": 240.118535022, "completed": false}
+{"words": 642351509, "documents": 921194, "rows_seen": 931000, "duplicates": 1, "heldout": 9344, "elapsed_seconds": 253.21981864700007, "completed": false}
+{"words": 673295707, "documents": 969657, "rows_seen": 980000, "duplicates": 1, "heldout": 9851, "elapsed_seconds": 264.763571882, "completed": false}
+{"words": 706819931, "documents": 1018130, "rows_seen": 1029000, "duplicates": 1, "heldout": 10347, "elapsed_seconds": 277.56424155400003, "completed": false}
+{"words": 738478194, "documents": 1066603, "rows_seen": 1078000, "duplicates": 2, "heldout": 10847, "elapsed_seconds": 289.428524624, "completed": false}
+{"words": 769845738, "documents": 1115086, "rows_seen": 1127000, "duplicates": 2, "heldout": 11343, "elapsed_seconds": 301.571535814, "completed": false}
+{"words": 802659498, "documents": 1163599, "rows_seen": 1176000, "duplicates": 2, "heldout": 11808, "elapsed_seconds": 315.815966393, "completed": false}
+Traceback (most recent call last):
+  File "/workspace/scratch/f543e9c6c851/billion-training/train.py", line 79, in <module>
+    if __name__=='__main__':main()
+                            ^^^^^^
+  File "/workspace/scratch/f543e9c6c851/billion-training/train.py", line 64, in main
+    try:db.execute('INSERT INTO seen VALUES (?,?)',(h,rownum))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+{"words": 835289398, "documents": 1212117, "rows_seen": 1225000, "duplicates": 2, "heldout": 12264, "elapsed_seconds": 333.69321090799986, "completed": false}
+{"words": 869946766, "documents": 1260632, "rows_seen": 1274000, "duplicates": 2, "heldout": 12731, "elapsed_seconds": 346.426314822, "completed": false}
+{"words": 904608380, "documents": 1309126, "rows_seen": 1323000, "duplicates": 2, "heldout": 13222, "elapsed_seconds": 359.461899249, "completed": false}
+{"words": 939292836, "documents": 1357610, "rows_seen": 1372000, "duplicates": 2, "heldout": 13712, "elapsed_seconds": 372.7107188279999, "completed": false}
+{"words": 973601636, "documents": 1406094, "rows_seen": 1421000, "duplicates": 2, "heldout": 14202, "elapsed_seconds": 385.34271041700003, "completed": false}
+{"words": 1007890438, "documents": 1454553, "rows_seen": 1470000, "duplicates": 2, "heldout": 14717, "elapsed_seconds": 398.35339898100005, "completed": false}
+{"words": 1043134596, "documents": 1503049, "rows_seen": 1519000, "duplicates": 2, "heldout": 15195, "elapsed_seconds": 411.96763143299995, "completed": false}
+{"words": 1080639178, "documents": 1551612, "rows_seen": 1568000, "duplicates": 2, "heldout": 15610, "elapsed_seconds": 426.34279897099987, "completed": false}
+{"words": 1116000431, "documents": 1600104, "rows_seen": 1617000, "duplicates": 2, "heldout": 16098, "elapsed_seconds": 440.28237037400004, "completed": false}
+{"words": 1152853922, "documents": 1648589, "rows_seen": 1666000, "duplicates": 2, "heldout": 16593, "elapsed_seconds": 455.153067835, "completed": false}
+{"words": 1186728222, "documents": 1697077, "rows_seen": 1715000, "duplicates": 2, "heldout": 17076, "elapsed_seconds": 468.348149122, "completed": false}
+{"words": 1217971097, "documents": 1745564, "rows_seen": 1764000, "duplicates": 2, "heldout": 17573, "elapsed_seconds": 480.0708947359999, "completed": false}
+{"words": 1250949085, "documents": 1794013, "rows_seen": 1813000, "duplicates": 2, "heldout": 18097, "elapsed_seconds": 492.2934697170001, "completed": false}
+{"words": 1282440001, "documents": 1842491, "rows_seen": 1862000, "duplicates": 2, "heldout": 18591, "elapsed_seconds": 505.5053316369999, "completed": false}
+{"words": 1314664438, "documents": 1890974, "rows_seen": 1911000, "duplicates": 2, "heldout": 19083, "elapsed_seconds": 518.394643289, "completed": false}
+{"words": 1346866710, "documents": 1939492, "rows_seen": 1960000, "duplicates": 2, "heldout": 19538, "elapsed_seconds": 530.558461347, "completed": false}
+{"words": 1380505095, "documents": 1987963, "rows_seen": 2009000, "duplicates": 2, "heldout": 20041, "elapsed_seconds": 543.198498962, "completed": false}
+{"words": 1415609479, "documents": 2036452, "rows_seen": 2058000, "duplicates": 2, "heldout": 20532, "elapsed_seconds": 556.007846661, "completed": false}
+{"words": 1450528105, "documents": 2084949, "rows_seen": 2107000, "duplicates": 2, "heldout": 21011, "elapsed_seconds": 569.101749398, "completed": false}
+{"words": 1484961841, "documents": 2133395, "rows_seen": 2156000, "duplicates": 2, "heldout": 21535, "elapsed_seconds": 581.860961592, "completed": false}
+{"words": 1519082524, "documents": 2181890, "rows_seen": 2205000, "duplicates": 2, "heldout": 22016, "elapsed_seconds": 595.6841966480001, "completed": false}
+{"words": 1555261591, "documents": 2230318, "rows_seen": 2254000, "duplicates": 2, "heldout": 22562, "elapsed_seconds": 610.7936658589999, "completed": false}
+{"words": 1592491517, "documents": 2278833, "rows_seen": 2303000, "duplicates": 2, "heldout": 23026, "elapsed_seconds": 625.3337409149999, "completed": false}
+{"words": 1627465222, "documents": 2327322, "rows_seen": 2352000, "duplicates": 2, "heldout": 23524, "elapsed_seconds": 640.9680459210001, "completed": false}
+{"words": 1664154206, "documents": 2375823, "rows_seen": 2401000, "duplicates": 2, "heldout": 24009, "elapsed_seconds": 655.967191492, "completed": false}
+{"words": 1696604449, "documents": 2424302, "rows_seen": 2450000, "duplicates": 2, "heldout": 24516, "elapsed_seconds": 668.955824724, "completed": false}
+{"words": 1729923926, "documents": 2472802, "rows_seen": 2499000, "duplicates": 2, "heldout": 24980, "elapsed_seconds": 685.2269699640001, "completed": false}
+{"words": 1762179870, "documents": 2521249, "rows_seen": 2548000, "duplicates": 2, "heldout": 25508, "elapsed_seconds": 698.9643940379999, "completed": false}
+{"words": 1794077174, "documents": 2569742, "rows_seen": 2597000, "duplicates": 2, "heldout": 25988, "elapsed_seconds": 715.494522407, "completed": false}
+{"words": 1826523136, "documents": 2618251, "rows_seen": 2646000, "duplicates": 2, "heldout": 26460, "elapsed_seconds": 729.2306033699999, "completed": false}
+{"words": 1859090527, "documents": 2666763, "rows_seen": 2695000, "duplicates": 2, "heldout": 26935, "elapsed_seconds": 742.5322764, "completed": false}
+{"words": 1894693105, "documents": 2715255, "rows_seen": 2744000, "duplicates": 2, "heldout": 27420, "elapsed_seconds": 756.5195336439999, "completed": false}
+{"words": 1907520789, "documents": 2733084, "rows_seen": 2762000, "duplicates": 2, "heldout": 27587, "elapsed_seconds": 762.029201526, "completed": false}
+{"words": 1941536535, "documents": 2781586, "rows_seen": 2811000, "duplicates": 2, "heldout": 28050, "elapsed_seconds": 779.9231736730001, "completed": false}
+{"words": 1972855097, "documents": 2830064, "rows_seen": 2860000, "duplicates": 2, "heldout": 28553, "elapsed_seconds": 792.5161446459999, "completed": false}
+{"words": 2005540731, "documents": 2878594, "rows_seen": 2909000, "duplicates": 2, "heldout": 28990, "elapsed_seconds": 805.6405080520001, "completed": true}
+FINISHED True

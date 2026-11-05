@@ -1,0 +1,19 @@
+{
+  "flickq_version": "2.38.1",
+  "purpose": "offline Japanese conversion candidate reranking",
+  "model_id": "onnx-community/llm-jp-3-150m-instruct3-ONNX",
+  "base_model": "llm-jp/llm-jp-3-150m-instruct3",
+  "onnx_file": "onnx/model_int8.onnx",
+  "onnx_sha256": "12b5772a9f242607774d19f75e8395ab05ca33f6c7071303158ba4380dce7ad9",
+  "tokenizer_file": "tokenizer.json",
+  "reported_total_seen_tokens": 2100000000000,
+  "reported_japanese_tokens": {
+    "wikipedia": 2600000000,
+    "common_crawl": 762800000000,
+    "warp_pdf": 237300000000,
+    "warp_html": 2700000000,
+    "kaken": 1800000000
+  },
+  "license": "Apache-2.0",
+  "note": "The large ONNX/tokenizer files are downloaded and verified by tools/prepare_pretrained_lm.sh and are intentionally not stored in this source ZIP."
+}

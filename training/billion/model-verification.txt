@@ -1,0 +1,1 @@
+PASS: seven table sums equal recorded totals; word unigram sum = 2005540731; document accounting balances; no bucket saturation; exported tables exactly match aggregate checkpoints.

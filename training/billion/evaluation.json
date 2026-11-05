@@ -1,0 +1,7 @@
+{
+  "heldout_documents": 200,
+  "character_natural_beats_shuffled": 200,
+  "word_natural_beats_shuffled": 200,
+  "test_limitations": "Synthetic disorder discrimination on 200 held-out documents; not kana-kanji accuracy or device latency.",
+  "training_words": 2005540731
+}

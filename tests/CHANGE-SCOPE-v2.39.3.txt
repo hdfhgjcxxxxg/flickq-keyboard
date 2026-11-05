@@ -1,0 +1,9 @@
+AUTO.sh
+README.md
+tests/HybridRegression.kt
+tests/run-jvm.sh
+termux/install-apk.sh
+app/build.gradle.kts
+app/src/main/java/com/flickq/keyboard/FluencyJapaneseEngine.kt
+New runtime class: JapaneseSequenceModel.kt. New documentation/test results.
+All other previous sources unchanged, including FlickQImeService.kt and English/UI classes.
