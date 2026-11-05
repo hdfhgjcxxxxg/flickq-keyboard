@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -125,6 +126,13 @@ class FlickQImeService : InputMethodService() {
         val saved = Prefs.prefs(this).getString(Prefs.LAST_LANGUAGE, "ja") ?: "ja"
         mode = if (saved == "en") KeyboardMode.ENGLISH else KeyboardMode.JAPANESE
         lastLanguageMode = mode
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Re-render with orientation-aware metrics (landscape uses shorter
+        // keys and side insets instead of stretching the portrait layout).
+        if (root != null) refresh()
     }
 
     override fun onCreateInputView(): View {
@@ -600,7 +608,9 @@ class FlickQImeService : InputMethodService() {
                                     }
                                 }
                                 pendingNeuralConversion = neuralTask
-                                mainHandler.postDelayed(neuralTask, 450L)
+                                // 450ms rarely fired during real typing, so the
+                                // context-aware neural order almost never applied.
+                                mainHandler.postDelayed(neuralTask, 250L)
                             }
                         }
                     }

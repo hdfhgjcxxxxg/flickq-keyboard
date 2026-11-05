@@ -210,6 +210,7 @@ class FluencyJapaneseEngine(context: Context) {
         appendUserExact(raw, r)
         appendDynamicExact(raw, r)
         appendStaticExact(raw, r)
+        appendNumericExact(raw, r)
         appendInflectedExact(raw, r)
         if (cancelled()) return emptyList()
 
@@ -448,7 +449,7 @@ class FluencyJapaneseEngine(context: Context) {
                 candidateFeatures(r, normalizedContext, classifyExternalCandidate(r, other, index + 1))
             }
             .toList()
-        adaptiveNeuralRanker.learnPreference(chosenFeatures, rejectedFeatures, weight.coerceAtMost(3))
+        adaptiveNeuralRanker.learnPreference(chosenFeatures, rejectedFeatures, weight.coerceAtMost(5))
 
         // Use only boundaries produced by the conversion lattice for this exact
         // reading and selected surface; do not guess boundaries from kanji text.
@@ -755,6 +756,153 @@ class FluencyJapaneseEngine(context: Context) {
      * compact Viterbi/beam hybrid and keeps sentence boundaries stable without
      * changing the short-word conversion path.
      */
+    // ---- Numeric expressions -------------------------------------------------
+    // The TSV lexicon has no productive number grammar, so dates, times and
+    // counters (三月十五日, 五時半, 三本ください) never converted at all.
+    // Numeric lexemes are generated per conversion and fed to the lattice
+    // through the same side channel as user-dictionary words.
+
+    private fun kanjiNumber(value: Int): String {
+        if (value <= 0) return ""
+        val digitChars = charArrayOf('〇', '一', '二', '三', '四', '五', '六', '七', '八', '九')
+        fun under10000(v: Int): String {
+            val sb = StringBuilder()
+            val th = v / 1000
+            val hu = v / 100 % 10
+            val te = v / 10 % 10
+            val on = v % 10
+            if (th > 0) { if (th > 1) sb.append(digitChars[th]); sb.append('千') }
+            if (hu > 0) { if (hu > 1) sb.append(digitChars[hu]); sb.append('百') }
+            if (te > 0) { if (te > 1) sb.append(digitChars[te]); sb.append('十') }
+            if (on > 0) sb.append(digitChars[on])
+            return sb.toString()
+        }
+        val man = value / 10000
+        val rest = value % 10000
+        val sb = StringBuilder()
+        if (man > 0) { sb.append(under10000(man)); sb.append('万') }
+        if (rest > 0 || man == 0) sb.append(under10000(rest))
+        return sb.toString()
+    }
+
+    /** Parses a sub-10000 kana number span starting at [start]; returns value to end index. */
+    private fun parseSub10000(s: String, start: Int, limit: Int): Pair<Int, Int>? {
+        var i = start
+        var total = 0
+        var pendingDigit: Int? = null
+        var consumed = false
+        while (i < limit) {
+            val unit = when {
+                s.startsWith("ひゃく", i) || s.startsWith("びゃく", i) || s.startsWith("ぴゃく", i) -> 100 to 3
+                s.startsWith("せん", i) || s.startsWith("ぜん", i) -> 1000 to 2
+                s.startsWith("じゅう", i) -> 10 to 3
+                else -> null
+            }
+            if (unit != null) {
+                total += (pendingDigit ?: 1) * unit.first
+                pendingDigit = null
+                consumed = true
+                i += unit.second
+                continue
+            }
+            if (s.startsWith("じゅっ", i)) {
+                // Terminal sokuon form (じゅっこ = 10個): only valid as the last token.
+                total += (pendingDigit ?: 1) * 10
+                pendingDigit = null
+                consumed = true
+                i += 3
+                break
+            }
+            val digit = NUMERIC_DIGIT_TOKENS.firstOrNull { s.startsWith(it.first, i) }
+            if (digit != null) {
+                if (pendingDigit != null) break
+                pendingDigit = digit.second
+                i += digit.first.length
+                continue
+            }
+            break
+        }
+        val p = pendingDigit
+        if (p != null) { total += p; consumed = true }
+        return if (consumed && total > 0) total to i else null
+    }
+
+    private fun parseKanaNumber(s: String, start: Int): Pair<Int, Int>? {
+        val manIdx = s.indexOf("まん", start)
+        if (manIdx >= start) {
+            val left = if (manIdx == start) 1 to start
+                else parseSub10000(s, start, manIdx)?.takeIf { it.second == manIdx }
+            if (left != null) {
+                val right = parseSub10000(s, manIdx + 2, s.length)
+                val value = left.first * 10000 + (right?.first ?: 0)
+                if (value in 1..99_999_999) return value to (right?.second ?: (manIdx + 2))
+            }
+        }
+        return parseSub10000(s, start, s.length)?.takeIf { it.first in 1..99_999_999 }
+    }
+
+    private fun numericLexemes(reading: String): Map<String, List<Lexeme>> {
+        val map = LinkedHashMap<String, MutableList<Lexeme>>()
+        fun add(piece: String, surface: String, rank: Int) {
+            if (piece.isEmpty() || piece == surface) return
+            val list = map.getOrPut(piece) { mutableListOf() }
+            if (list.none { it.surface == surface }) {
+                list += Lexeme(piece, surface, rank, generateInflections = false)
+            }
+        }
+        for (start in reading.indices) {
+            for ((token, surface) in NUMERIC_SPECIAL_TOKENS) {
+                if (!reading.startsWith(token, start)) continue
+                val after = start + token.length
+                if (surface.endsWith('日')) {
+                    // Day-of-month names double as ordinary words (いつか = someday);
+                    // only treat them as dates at a phrase end or before a particle.
+                    if (after == reading.length || reading[after] in "にはがもをのへとからまで、") {
+                        add(token, surface, 1)
+                    }
+                } else {
+                    add(token, surface, 1)
+                }
+            }
+            if (reading.startsWith("はん", start)) add("はん", "半", 2)
+            val parsed = parseKanaNumber(reading, start) ?: continue
+            val (value, numEnd) = parsed
+            var used = false
+            for ((counterReading, surfaces) in NUMERIC_COUNTERS) {
+                if (reading.startsWith(counterReading, numEnd)) {
+                    val piece = reading.substring(start, numEnd + counterReading.length)
+                    val pieceEnd = numEnd + counterReading.length
+                    // Place/name collisions: 仙台 (せんだい = 千+台) is a dictionary
+                    // word in its own right.  When the whole span is a known word
+                    // at a phrase boundary, leave it to the dictionary.
+                    val atBoundary = pieceEnd == reading.length ||
+                        reading[pieceEnd] in "のにはがをへとも、"
+                    if (atBoundary && exact.containsKey(piece)) break
+                    surfaces.forEach { add(piece, kanjiNumber(value) + it, 0) }
+                    used = true
+                    break
+                }
+            }
+            if (!used && value >= 10) {
+                add(reading.substring(start, numEnd), kanjiNumber(value), 1)
+            }
+        }
+        return map
+    }
+
+    private fun appendNumericExact(out: MutableList<Candidate>, reading: String) {
+        numericLexemes(reading)[reading]?.forEach { lex ->
+            out += Candidate(
+                text = lex.surface,
+                kind = Kind.STATIC_EXACT,
+                reading = reading,
+                staticRank = lex.rank,
+                languageLogPrior = lexemeLogPrior(lex),
+                sourceOrder = out.size
+            )
+        }
+    }
+
     private fun appendMultiTerm(out: MutableList<Candidate>, reading: String, preview: Boolean = false) {
         if (reading.length < 3) return
         val sentenceMode = reading.length >= SENTENCE_READING_THRESHOLD
@@ -804,6 +952,7 @@ class FluencyJapaneseEngine(context: Context) {
                 }
             }
         }
+        val numeric = numericLexemes(reading)
         val learnedTransitions = sequenceModel.snapshot()
         val transitionCache = HashMap<Triple<String, String?, String>, Double>()
         val hasWholeLexical = exact.containsKey(reading) || inflectedExact.containsKey(reading)
@@ -811,8 +960,8 @@ class FluencyJapaneseEngine(context: Context) {
         buckets[0] = mutableListOf(BeamState(0, "", emptyList(), 0, 0, 0.0, 0))
         var serial = 0
 
-        fun pruneBucket(states: MutableList<BeamState>): MutableList<BeamState> {
-            if (states.size <= beamWidth) return states
+        fun pruneBucket(states: MutableList<BeamState>, width: Int = beamWidth): MutableList<BeamState> {
+            if (states.size <= width) return states
             return states.asSequence()
                 .sortedWith(
                     compareByDescending<BeamState> { sentenceAwareLatticePrior(it, sentenceMode) }
@@ -822,7 +971,7 @@ class FluencyJapaneseEngine(context: Context) {
                 )
                 // Sort first so duplicate surfaces keep their best-scoring path.
                 .distinctBy { listOf(it.text, it.terms.takeLast(2), it.lexicalTerms, it.fallbackChars) }
-                .take(beamWidth)
+                .take(width)
                 .toMutableList()
         }
 
@@ -844,7 +993,7 @@ class FluencyJapaneseEngine(context: Context) {
             buckets[pos] = null
 
             val matches = HybridSearchSupport.coverEndpoints(
-                segmentMatches(reading, pos, personal), nodeLimit
+                segmentMatches(reading, pos, personal, numeric), nodeLimit
             ) { it.first }
             for (state in states) {
                 if (cancelled()) return
@@ -869,6 +1018,12 @@ class FluencyJapaneseEngine(context: Context) {
 
                 matches.forEach { (end, lex) ->
                     val boundary = if (state.terms.isEmpty()) 0.0 else MULTI_TERM_BOUNDARY_LOG_PROBABILITY
+                    // Particles and other function words are near-free in real
+                    // text; without a small bonus a same-reading noun （から→空）
+                    // wins the lattice path over the particle から.
+                    val functionBonus = if (lex.rank == FUNCTION_WORD_RANK &&
+                        lex.surface == lex.reading && lex.reading in FUNCTION_WORDS
+                    ) FUNCTION_EDGE_BONUS else 0.0
                     val transition = if (sentenceMode && !preview) {
                         transitionCache.getOrPut(Triple(state.text.takeLast(4), state.terms.lastOrNull(), lex.surface)) {
                             multiTermTransitionBonus(state.terms.lastOrNull(), lex.surface) +
@@ -884,7 +1039,7 @@ class FluencyJapaneseEngine(context: Context) {
                             terms = state.terms + lex.surface,
                             lexicalTerms = state.lexicalTerms + 1,
                             fallbackChars = state.fallbackChars,
-                            logProbability = state.logProbability + latticeLexemePrior(lex) + boundary + transition +
+                            logProbability = state.logProbability + latticeLexemePrior(lex) + boundary + transition + functionBonus +
                                 JapaneseSequenceModel.bonus(learnedTransitions, state.terms.lastOrNull(), lex.surface),
                             sourceOrder = serial++
                         )
@@ -912,7 +1067,11 @@ class FluencyJapaneseEngine(context: Context) {
             }
         }
 
-        val completed = pruneBucket(buckets[reading.length] ?: mutableListOf())
+        // The final bucket gets a wider net than intermediate positions: paths
+        // whose pieces are each a "second choice" (診て + もらいました) lose the
+        // beam race to single-choice junk variants even though the full-scoring
+        // stage would rank them correctly.
+        val completed = pruneBucket(buckets[reading.length] ?: mutableListOf(), maxOf(beamWidth, 64))
         completed.asSequence()
             .filter {
                 it.pos == reading.length &&
@@ -1044,17 +1203,20 @@ class FluencyJapaneseEngine(context: Context) {
         val baseline = bestByText.values.sortedWith(comparator)
         // Bounded reranking of a small shortlist: no extra beam expansion or UI work.
         // Runtime dictionary segmentation approximates the training MeCab segments.
-        val contextTail = context.takeLastWhile { it !in PUNCTUATION }
+        // A context ending in "。" (the common case) used to yield an empty
+        // tail, silently disabling the word-LM context for the next sentence.
+        val contextTail = context.trimEnd { it in PUNCTUATION || it.isWhitespace() }
+            .takeLastWhile { it !in PUNCTUATION }
         val wordContext = tokenizeContext(contextTail)
-        val refined = baseline.take(32).map { entry ->
+        val refined = baseline.take(48).map { entry ->
             if (cancelled()) return emptyList()
             val c = entry.candidate
             val characters = billionCharacterModel?.score(context, c.text)?.coerceIn(-3.0, 3.0) ?: 0.0
             val terms = c.termSurfaces.ifEmpty { tokenizeContext(c.text) }
             val words = billionWordModel?.score(wordContext, terms) ?: 0.0
-            entry.copy(score = entry.score + 0.10 * characters + 0.06 * words)
+            entry.copy(score = entry.score + 0.15 * characters + 0.30 * words)
         }.sortedWith(comparator)
-        val sorted = refined + baseline.drop(32)
+        val sorted = refined + baseline.drop(48)
         if (sorted.isEmpty()) return emptyList()
 
         val bestScore = sorted.first().score
@@ -1398,7 +1560,8 @@ class FluencyJapaneseEngine(context: Context) {
     private fun segmentMatches(
         reading: String,
         start: Int,
-        personal: Map<String, List<Lexeme>> = emptyMap()
+        personal: Map<String, List<Lexeme>> = emptyMap(),
+        numeric: Map<String, List<Lexeme>> = emptyMap()
     ): List<Pair<Int, Lexeme>> {
         val out = ArrayList<Pair<Int, Lexeme>>()
         val segmentLimit = maxOf(BASE_SEGMENT_READING_CHARS, maxLexiconReadingLength)
@@ -1412,6 +1575,12 @@ class FluencyJapaneseEngine(context: Context) {
         }
 
         personal.forEach { (r, words) ->
+            if (reading.startsWith(r, start)) {
+                words.forEach { out += (start + r.length) to it }
+            }
+        }
+
+        numeric.forEach { (r, words) ->
             if (reading.startsWith(r, start)) {
                 words.forEach { out += (start + r.length) to it }
             }
@@ -1441,9 +1610,17 @@ class FluencyJapaneseEngine(context: Context) {
     // Applying the full offset on every long-word edge favors splitting names
     // into cheap core words. Discount it for readings of at least four kana;
     // preserve short-word priors so rare one-kana kanji do not swamp particles.
-    private fun latticeLexemePrior(lex: Lexeme): Double =
-        -ln(1.0 + (lex.rank - if (lex.reading.length >= 4) lex.sourceRankOffset * 0.65 else 0.0)
+    private fun latticeLexemePrior(lex: Lexeme): Double {
+        val rankPrior = -ln(1.0 + (lex.rank - if (lex.reading.length >= 4) lex.sourceRankOffset * 0.65 else 0.0)
             .coerceAtLeast(0.0) * STATIC_RANK_SCALE)
+        // Global corpus frequency of the surface: without it, rare dictionary
+        // headwords (勾引) win lattice paths over everyday words (工員) purely
+        // by per-reading list order, and the correct path never becomes a
+        // candidate for the scoring stage to rescue.
+        val frequencyPrior = surfacePrior[lex.surface]
+            ?.let { STATIC_SURFACE_WEIGHT * -ln(1.0 + it) } ?: 0.0
+        return rankPrior + frequencyPrior
+    }
 
     private fun lexemeLogPrior(lex: Lexeme): Double {
         // A small Zipf-like prior from dictionary order.  Fluency's static model
@@ -1764,12 +1941,42 @@ class FluencyJapaneseEngine(context: Context) {
             if (form == "きた") out += "くる"
         }
         when {
-            piece.endsWith("ませんでした") -> stemLemmas(piece.dropLast(6), GODAN_I_TO_U)
-            piece.endsWith("ません") -> stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
-            piece.endsWith("ました") -> stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
-            piece.endsWith("ます") -> stemLemmas(piece.dropLast(2), GODAN_I_TO_U)
-            piece.endsWith("なかった") -> stemLemmas(piece.dropLast(4), GODAN_A_TO_U)
-            piece.endsWith("ない") -> stemLemmas(piece.dropLast(2), GODAN_A_TO_U)
+            piece.endsWith("ましょう") -> stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
+            piece.endsWith("なければ") -> stemLemmas(piece.dropLast(4), GODAN_A_TO_U)
+            piece.endsWith("られませんでした") -> out += piece.dropLast(8) + "る"
+            piece.endsWith("られません") -> out += piece.dropLast(5) + "る"
+            piece.endsWith("られました") -> out += piece.dropLast(5) + "る"
+            piece.endsWith("られます") -> out += piece.dropLast(4) + "る"
+            piece.endsWith("られなかった") -> out += piece.dropLast(6) + "る"
+            piece.endsWith("られない") -> out += piece.dropLast(4) + "る"
+            piece.endsWith("ませんでした") -> {
+                stemLemmas(piece.dropLast(6), GODAN_I_TO_U)
+                stemLemmas(piece.dropLast(6), GODAN_E_TO_U)
+            }
+            piece.endsWith("ません") -> {
+                stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
+                stemLemmas(piece.dropLast(3), GODAN_E_TO_U)
+            }
+            piece.endsWith("ました") -> {
+                stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
+                stemLemmas(piece.dropLast(3), GODAN_E_TO_U)
+            }
+            piece.endsWith("ます") -> {
+                stemLemmas(piece.dropLast(2), GODAN_I_TO_U)
+                stemLemmas(piece.dropLast(2), GODAN_E_TO_U)
+            }
+            piece.endsWith("たかった") -> stemLemmas(piece.dropLast(4), GODAN_I_TO_U)
+            piece.endsWith("たくない") -> stemLemmas(piece.dropLast(4), GODAN_I_TO_U)
+            piece.endsWith("たくて") -> stemLemmas(piece.dropLast(3), GODAN_I_TO_U)
+            piece.endsWith("たい") -> stemLemmas(piece.dropLast(2), GODAN_I_TO_U)
+            piece.endsWith("なかった") -> {
+                stemLemmas(piece.dropLast(4), GODAN_A_TO_U)
+                stemLemmas(piece.dropLast(4), GODAN_E_TO_U)
+            }
+            piece.endsWith("ない") -> {
+                stemLemmas(piece.dropLast(2), GODAN_A_TO_U)
+                stemLemmas(piece.dropLast(2), GODAN_E_TO_U)
+            }
             piece.endsWith("ている") -> teLemmas(piece.dropLast(3))
             piece.endsWith("てる") -> teLemmas(piece.dropLast(2))
             piece.endsWith("ていた") -> teLemmas(piece.dropLast(3))
@@ -1778,6 +1985,10 @@ class FluencyJapaneseEngine(context: Context) {
             piece.endsWith("よう") && piece.length >= 3 -> stemLemmas(piece.dropLast(2), GODAN_O_TO_U)
             piece.endsWith("られる") -> out += piece.dropLast(3) + "る"
             piece.endsWith("させる") -> out += piece.dropLast(3) + "る"
+            piece.endsWith("れる") -> stemLemmas(piece.dropLast(2), GODAN_A_TO_U)
+            piece.endsWith("せる") -> stemLemmas(piece.dropLast(2), GODAN_A_TO_U)
+            piece.endsWith("る") && piece.length >= 3 ->
+                stemLemmas(piece.dropLast(1), GODAN_E_TO_U)
             piece.endsWith("て") || piece.endsWith("で") -> teLemmas(piece)
             piece.endsWith("た") || piece.endsWith("だ") -> taLemmas(piece)
             else -> Unit
@@ -1817,7 +2028,25 @@ class FluencyJapaneseEngine(context: Context) {
                 "しません" to (stem + "しません"),
                 "しませんでした" to (stem + "しませんでした"),
                 "すれば" to (stem + "すれば"),
-                "しよう" to (stem + "しよう")
+                "しよう" to (stem + "しよう"),
+                "しなければ" to (stem + "しなければ"),
+                "したい" to (stem + "したい"),
+                "したかった" to (stem + "したかった"),
+                "したくない" to (stem + "したくない"),
+                "できる" to (stem + "できる"),
+                "できます" to (stem + "できます"),
+                "できました" to (stem + "できました"),
+                "できない" to (stem + "できない"),
+                "できなかった" to (stem + "できなかった"),
+                "される" to (stem + "される"),
+                "されます" to (stem + "されます"),
+                "された" to (stem + "された"),
+                "されて" to (stem + "されて"),
+                "されない" to (stem + "されない"),
+                "させる" to (stem + "させる"),
+                "させます" to (stem + "させます"),
+                "させた" to (stem + "させた"),
+                "しましょう" to (stem + "しましょう")
             )
         }
         if (r == "くる" && s.endsWith("る")) {
@@ -1835,7 +2064,14 @@ class FluencyJapaneseEngine(context: Context) {
                 "きません" to (stem + "ません"),
                 "きませんでした" to (stem + "ませんでした"),
                 "くれば" to (stem + "れば"),
-                "こよう" to (stem + "よう")
+                "こよう" to (stem + "よう"),
+                "こなければ" to (stem + "なければ"),
+                "きたい" to (stem + "たい"),
+                "きたかった" to (stem + "たかった"),
+                "こられる" to (stem + "られる"),
+                "こられます" to (stem + "られます"),
+                "こられない" to (stem + "られない"),
+                "きましょう" to (stem + "ましょう")
             )
         }
 
@@ -1865,7 +2101,24 @@ class FluencyJapaneseEngine(context: Context) {
                 (readingStem + "れば") to (surfaceStem + "れば"),
                 (readingStem + "よう") to (surfaceStem + "よう"),
                 (readingStem + "られる") to (surfaceStem + "られる"),
-                (readingStem + "させる") to (surfaceStem + "させる")
+                (readingStem + "させる") to (surfaceStem + "させる"),
+                (readingStem + "なければ") to (surfaceStem + "なければ"),
+                (readingStem + "たい") to (surfaceStem + "たい"),
+                (readingStem + "たかった") to (surfaceStem + "たかった"),
+                (readingStem + "たくない") to (surfaceStem + "たくない"),
+                (readingStem + "たくて") to (surfaceStem + "たくて"),
+                (readingStem + "られます") to (surfaceStem + "られます"),
+                (readingStem + "られました") to (surfaceStem + "られました"),
+                (readingStem + "られません") to (surfaceStem + "られません"),
+                (readingStem + "られませんでした") to (surfaceStem + "られませんでした"),
+                (readingStem + "られない") to (surfaceStem + "られない"),
+                (readingStem + "られなかった") to (surfaceStem + "られなかった"),
+                (readingStem + "させます") to (surfaceStem + "させます"),
+                (readingStem + "させました") to (surfaceStem + "させました"),
+                (readingStem + "させません") to (surfaceStem + "させません"),
+                (readingStem + "させない") to (surfaceStem + "させない"),
+                (readingStem + "させなかった") to (surfaceStem + "させなかった"),
+                (readingStem + "ましょう") to (surfaceStem + "ましょう")
             )
         }
 
@@ -1894,7 +2147,40 @@ class FluencyJapaneseEngine(context: Context) {
             (politeStem + "ませんでした") to (politeSurfaceStem + "ませんでした"),
             (conditionalStem + "ば") to (conditionalSurfaceStem + "ば"),
             (conditionalStem + "る") to (conditionalSurfaceStem + "る"),
-            (volitionalStem + "う") to (volitionalSurfaceStem + "う")
+            (volitionalStem + "う") to (volitionalSurfaceStem + "う"),
+            // Obligation (〜なければ), potential chains, desire (〜たい),
+            // passive and causative: everyday forms that previously had no
+            // generated surface at all (買えません, 急がなければ).
+            (negativeStem + "なければ") to (negativeSurfaceStem + "なければ"),
+            (conditionalStem + "ます") to (conditionalSurfaceStem + "ます"),
+            (conditionalStem + "ました") to (conditionalSurfaceStem + "ました"),
+            (conditionalStem + "ません") to (conditionalSurfaceStem + "ません"),
+            (conditionalStem + "ませんでした") to (conditionalSurfaceStem + "ませんでした"),
+            (conditionalStem + "ない") to (conditionalSurfaceStem + "ない"),
+            (conditionalStem + "なかった") to (conditionalSurfaceStem + "なかった"),
+            (conditionalStem + "て") to (conditionalSurfaceStem + "て"),
+            (conditionalStem + "た") to (conditionalSurfaceStem + "た"),
+            (politeStem + "たい") to (politeSurfaceStem + "たい"),
+            (politeStem + "たかった") to (politeSurfaceStem + "たかった"),
+            (politeStem + "たくない") to (politeSurfaceStem + "たくない"),
+            (politeStem + "たくて") to (politeSurfaceStem + "たくて"),
+            (negativeStem + "れる") to (negativeSurfaceStem + "れる"),
+            (negativeStem + "れます") to (negativeSurfaceStem + "れます"),
+            (negativeStem + "れました") to (negativeSurfaceStem + "れました"),
+            (negativeStem + "れません") to (negativeSurfaceStem + "れません"),
+            (negativeStem + "れない") to (negativeSurfaceStem + "れない"),
+            (negativeStem + "れなかった") to (negativeSurfaceStem + "れなかった"),
+            (negativeStem + "れて") to (negativeSurfaceStem + "れて"),
+            (negativeStem + "れた") to (negativeSurfaceStem + "れた"),
+            (negativeStem + "せる") to (negativeSurfaceStem + "せる"),
+            (negativeStem + "せます") to (negativeSurfaceStem + "せます"),
+            (negativeStem + "せました") to (negativeSurfaceStem + "せました"),
+            (negativeStem + "せません") to (negativeSurfaceStem + "せません"),
+            (negativeStem + "せない") to (negativeSurfaceStem + "せない"),
+            (negativeStem + "せなかった") to (negativeSurfaceStem + "せなかった"),
+            (negativeStem + "せて") to (negativeSurfaceStem + "せて"),
+            (negativeStem + "せた") to (negativeSurfaceStem + "せた"),
+            (politeStem + "ましょう") to (politeSurfaceStem + "ましょう")
         )
     }
 
@@ -2038,7 +2324,8 @@ class FluencyJapaneseEngine(context: Context) {
         private val I_ADJECTIVE_READINGS = setOf(
             "すごい", "あたらしい", "おおきい", "おもしろい", "たかい", "たのしい",
             "ちいさい", "つよい", "はやい", "ふるい", "ほしい", "むずかしい", "よい",
-            "わるい", "くらい", "あかるい", "つかいやすい", "ながい", "みじかい"
+            "わるい", "くらい", "あかるい", "つかいやすい", "ながい", "みじかい",
+            "あつい", "あたたかい", "おかしい"
         )
 
         private const val LEGACY_CONVERSION_PREF_FILE = "flickq_conversion_learning"
@@ -2051,17 +2338,17 @@ class FluencyJapaneseEngine(context: Context) {
         // Values observed in the user-supplied SwiftKey 9.13.14.5 APK's current
         // assets/appconfig/fluency/params/models/fluency_params.json for both
         // Japanese `hiragana` and `romaji` layouts, where applicable.
-        private const val NODE_EXPANSION_LIMIT = 24
+        private const val NODE_EXPANSION_LIMIT = 32
         private const val PREFIX_CANDIDATE_LIMIT = 50_000
         private const val MULTI_TERM_LENIENCY = 45.0
         private const val ANYKEY_PROBABILITY = 3e-5
         private const val REPLACE_PROBABILITY = 3e-6
         private const val SWAP_PROBABILITY = 4.1e-6
-        private const val NUM_EXACT_MATCH_LIMIT = 5
+        private const val NUM_EXACT_MATCH_LIMIT = 8
         private const val EXACT_MATCH_THRESHOLD = 0.1
         private const val MAX_CORRECTION_RANK = 1
         private const val NUM_CLOSE_MATCH_LIMIT = 1
-        private const val MAX_MULTI_TERM_RANK = 10
+        private const val MAX_MULTI_TERM_RANK = 40
         private const val MAX_PREFIX_RANK = 3
         private const val MAX_PARTIAL_RANK = 50
         private const val PARTIAL_PROBABILITY = 0.1
@@ -2090,7 +2377,7 @@ class FluencyJapaneseEngine(context: Context) {
         private const val SENTENCE_BEAM_WIDTH = 72
         private const val SENTENCE_NODE_EXPANSION_LIMIT = 48
         private const val SENTENCE_BUCKET_GROWTH_FACTOR = 3
-        private const val MAX_LONG_MULTI_TERM_RANK = 24
+        private const val MAX_LONG_MULTI_TERM_RANK = 40
         private const val MAX_SENTENCE_MULTI_TERM_RANK = 40
         private const val MAX_MULTI_TERM_FALLBACK_CHARS = 2
         private const val MAX_LONG_FALLBACK_CHARS = 10
@@ -2103,6 +2390,7 @@ class FluencyJapaneseEngine(context: Context) {
         private const val INFLECTION_RANK_PENALTY = 0
         private const val INFLECTION_LOG_PENALTY = -0.10
         private const val FUNCTION_WORD_RANK = 1
+        private const val FUNCTION_EDGE_BONUS = 0.4
         private const val MAX_CORRECTION_EDITS = 2
         private const val MAX_CLOSE_MATCH_SCAN = 3_000
         private const val PREFIX_BASE_LOG_PROBABILITY = -2.15
@@ -2144,6 +2432,38 @@ class FluencyJapaneseEngine(context: Context) {
             0x6D2B79F5, 0x1B873593, 0x7F4A7C15, 0x31415927,
             0x27182818, 0x5BD1E995, 0x4CF5AD43, 0x165667B1,
             0x2C1B3C6D, 0x45D9F3B, 0x119DE1F3, 0x3449F5D7
+        )
+
+        // Numeric grammar tables (longest token first where prefix-related).
+        private val NUMERIC_DIGIT_TOKENS: List<Pair<String, Int>> = listOf(
+            "きゅう" to 9, "しち" to 7, "なな" to 7, "はち" to 8, "ろく" to 6,
+            "いち" to 1, "さん" to 3, "よん" to 4, "いっ" to 1, "ろっ" to 6,
+            "はっ" to 8, "ご" to 5, "く" to 9, "し" to 4, "に" to 2
+        )
+        private val NUMERIC_SPECIAL_TOKENS: List<Pair<String, String>> = listOf(
+            "ついたち" to "一日", "ふつか" to "二日", "みっか" to "三日",
+            "よっか" to "四日", "いつか" to "五日", "むいか" to "六日",
+            "なのか" to "七日", "ようか" to "八日", "ここのか" to "九日",
+            "とおか" to "十日", "はつか" to "二十日",
+            "ひとり" to "一人", "ふたり" to "二人"
+        )
+        private val NUMERIC_COUNTERS: List<Pair<String, List<String>>> = listOf(
+            "しゅうかん" to listOf("週間"),
+            "かげつ" to listOf("か月"), "じかん" to listOf("時間"),
+            "がつ" to listOf("月"), "にち" to listOf("日"),
+            "ふん" to listOf("分"), "ぷん" to listOf("分"), "びょう" to listOf("秒"),
+            "ねん" to listOf("年"), "まい" to listOf("枚"),
+            "ほん" to listOf("本"), "ぽん" to listOf("本"), "ぼん" to listOf("本"),
+            "ひき" to listOf("匹"), "ぴき" to listOf("匹"), "びき" to listOf("匹"),
+            "はい" to listOf("杯"), "ぱい" to listOf("杯"),
+            "にん" to listOf("人"), "えん" to listOf("円"),
+            "かい" to listOf("回", "階"), "さい" to listOf("歳"),
+            "さつ" to listOf("冊"), "だい" to listOf("台"),
+            "けん" to listOf("件", "軒"), "ばん" to listOf("番"),
+            "くみ" to listOf("組"), "そく" to listOf("足"), "とう" to listOf("頭"),
+            "つう" to listOf("通"), "ちゃく" to listOf("着"),
+            "じ" to listOf("時"), "ど" to listOf("度"), "わ" to listOf("羽"),
+            "こ" to listOf("個")
         )
 
         // Touch-history/KeyPressModel cannot be copied from SwiftKey.  These

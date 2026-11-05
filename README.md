@@ -1,6 +1,6 @@
-# 現在の配布版: v2.42.0
+# 現在の配布版: v2.43.0
 
-予測の非同期化（ラグ対策の続き）と、日常文の変換精度を改善しました。`CHANGES-v2.42.0.md` を参照。
+変換精度の第2弾（数詞・助数詞の変換、活用形の拡充、同音語の順位改善）と横画面レイアウト対応を行いました。`CHANGES-v2.43.0.md` を参照。
 
 # v2.41.1 (LagFix)
 
@@ -34,7 +34,7 @@ v2.39.1の日本語変換ラグを改修。最新の変更は `LATENCY-v2.39.2.m
 
 # FlickQ Keyboard v2.38.2
 
-`applicationId` は **`com.flickq.keyboard.v2192` 固定**、`versionCode` は **82**、`versionName` は **2.42.0** です。
+`applicationId` は **`com.flickq.keyboard.v2192` 固定**、`versionCode` は **83**、`versionName` は **2.43.0** です。
 
 ## v2.38.2 — 長文変換安定化 + 高精度日本語変換
 

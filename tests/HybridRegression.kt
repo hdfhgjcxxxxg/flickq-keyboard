@@ -34,9 +34,9 @@ fun main() {
     val engine = FluencyJapaneseEngine(context)
     val user = UserDictionaryStore(context)
     test("particle and longer lexical boundary both survive") {
-        val m = engine.javaClass.getDeclaredMethod("segmentMatches", String::class.java, Int::class.javaPrimitiveType, Map::class.java)
+        val m = engine.javaClass.getDeclaredMethod("segmentMatches", String::class.java, Int::class.javaPrimitiveType, Map::class.java, Map::class.java)
         m.isAccessible = true
-        val edges = m.invoke(engine, "できてる", 0, emptyMap<String, List<Any>>()) as List<*>
+        val edges = m.invoke(engine, "できてる", 0, emptyMap<String, List<Any>>(), emptyMap<String, List<Any>>()) as List<*>
         check(edges.map { (it as Pair<*, *>).first }.containsAll(listOf(1, 4))) { edges.toString() }
     }
     test("registered name participates inside a sentence") {
@@ -178,9 +178,9 @@ fun main() {
             val result = engine.candidates(reading)
             check(expected in result.take(5)) { "$reading: ${result.take(5)}" }
         }
-        val method = engine.javaClass.getDeclaredMethod("segmentMatches", String::class.java, Int::class.javaPrimitiveType, Map::class.java)
+        val method = engine.javaClass.getDeclaredMethod("segmentMatches", String::class.java, Int::class.javaPrimitiveType, Map::class.java, Map::class.java)
         method.isAccessible = true
-        val edges = method.invoke(engine, "せかすぎる", 0, emptyMap<String, List<Any>>()) as List<*>
+        val edges = method.invoke(engine, "せかすぎる", 0, emptyMap<String, List<Any>>(), emptyMap<String, List<Any>>()) as List<*>
         check(edges.none { (it as Pair<*, *>).second.toString().contains("surface=世すぎる") })
     }
     test("literal suffix shown and committed once including repeated punctuation") {
@@ -347,6 +347,63 @@ fun main() {
         field.isAccessible = true
         val index = field.get(engine) as Map<*, *>
         check(index.size < 10000) { "inflectedExact keys=${index.size}" }
+    }
+    test("numeric expressions convert for dates, times and counters") {
+        val engine = FluencyJapaneseEngine(context)
+        val cases = listOf(
+            "さんがつじゅうごにち" to "三月十五日",
+            "じゅうにがつにじゅうごにち" to "十二月二十五日",
+            "いちがつついたち" to "一月一日",
+            "ごじはんにおきました" to "五時半に起きました",
+            "さんぽんください" to "三本ください",
+            "ごひきのねこ" to "五匹の猫",
+            "ななまいのしゃしん" to "七枚の写真",
+            "にせんえんです" to "二千円です",
+            "さんまんえんのとけい" to "三万円の時計",
+            "ひゃくえんだま" to "百円玉",
+            "じゅっこのたまご" to "十個の卵",
+            "いっかい" to "一回"
+        )
+        for ((reading, expected) in cases) {
+            val values = engine.candidates(reading)
+            check(expected in values.take(5)) { "$reading -> ${values.take(5)}" }
+        }
+        // Place-name collision: せんだい must stay 仙台, not 千台.
+        check("仙台のずんだ" in engine.candidates("せんだいのずんだ").take(5)) {
+            engine.candidates("せんだいのずんだ").take(5).toString()
+        }
+    }
+    test("potential, obligation, desire and passive forms are generated") {
+        val engine = FluencyJapaneseEngine(context)
+        val cases = listOf(
+            "かえません" to "買えません",
+            "いそがなければ" to "急がなければ",
+            "いきましょう" to "行きましょう",
+            "たべられました" to "食べられました",
+            "べんきょうしなければ" to "勉強しなければ",
+            "あしたまでにていしゅつしなければなりません" to "明日までに提出しなければなりません"
+        )
+        for ((reading, expected) in cases) {
+            val values = engine.candidates(reading)
+            check(expected in values.take(5)) { "$reading -> ${values.take(5)}" }
+        }
+    }
+    test("selection learning promotes the chosen homophone surface") {
+        val engine = FluencyJapaneseEngine(context)
+        engine.clearLearning()
+        val reading = "かんじをたのみました"
+        val chosen = "幹事を頼みました"
+        val before = engine.candidates(reading)
+        check(chosen in before) { before.take(8).toString() }
+        repeat(3) {
+            engine.learnSelection(reading, chosen, "", alternatives = before.take(5), weight = 5)
+        }
+        val after = engine.candidates(reading)
+        check(after.indexOf(chosen) < before.indexOf(chosen)) {
+            "before=${before.indexOf(chosen)} after=${after.indexOf(chosen)}"
+        }
+        check(after.indexOf(chosen) in 0..4) { after.take(6).toString() }
+        engine.clearLearning()
     }
     println("$passed regression groups passed")
 }

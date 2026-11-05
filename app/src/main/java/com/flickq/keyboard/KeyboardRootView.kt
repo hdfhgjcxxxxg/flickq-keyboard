@@ -1,6 +1,7 @@
 package com.flickq.keyboard
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.widget.HorizontalScrollView
@@ -235,7 +236,29 @@ class KeyboardRootView(
             else -> prefs.getInt(Prefs.KEYBOARD_SCALE_EN, commonScale).coerceIn(75, 125)
         }
         val keyboardScale = scalePercent / 100f
-        val scaledKeyHeightDp = (keyHeightDp * keyboardScale).coerceIn(38f, 88f)
+        // Landscape: the portrait layout used to stretch to the full width at
+        // portrait height, covering most of the screen with giant keys.  Use
+        // shorter keys, slimmer chrome and side insets instead.
+        val landscape = context.resources.configuration.orientation ==
+            Configuration.ORIENTATION_LANDSCAPE
+        val scaledKeyHeightDp = (keyHeightDp * keyboardScale * if (landscape) 0.62f else 1f)
+            .coerceIn(30f, 88f)
+        val sideInset = if (landscape) {
+            (context.resources.displayMetrics.widthPixels * 0.10f).toInt()
+        } else 0
+        keyboardArea.setPadding(sideInset, 0, sideInset, 0)
+        (topToolbar.layoutParams as? LayoutParams)?.let {
+            it.height = context.dp(if (landscape) 36f else 44f).toInt()
+            topToolbar.layoutParams = it
+        }
+        (candidateBar.layoutParams as? LayoutParams)?.let {
+            it.height = context.dp(if (landscape) 38f else 44f).toInt()
+            candidateBar.layoutParams = it
+        }
+        (candidateExpandArea.layoutParams as? LayoutParams)?.let {
+            it.height = context.dp(if (landscape) 118f else 188f).toInt()
+            candidateExpandArea.layoutParams = it
+        }
         val showHints = prefs.getBoolean(Prefs.SHOW_HINTS, true)
         val threshold = prefs.getInt(Prefs.SWIPE_THRESHOLD, 18).coerceIn(10, 36)
         val diagonal = prefs.getBoolean(Prefs.DIAGONAL_FLICK, true)

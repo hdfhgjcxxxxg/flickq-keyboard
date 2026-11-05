@@ -13,8 +13,8 @@ android {
         applicationId = "com.flickq.keyboard.v2192"
         minSdk = 27
         targetSdk = 34
-        versionCode = 82
-        versionName = "2.42.0"
+        versionCode = 83
+        versionName = "2.43.0"
     }
 
     buildTypes {
