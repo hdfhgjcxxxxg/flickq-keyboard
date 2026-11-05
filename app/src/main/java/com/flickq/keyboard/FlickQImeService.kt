@@ -1,5 +1,6 @@
 package com.flickq.keyboard
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
@@ -54,6 +55,16 @@ class FlickQImeService : InputMethodService() {
             )
             maybeAutoInsertOtp(code, timestamp)
         }
+    }
+
+    // Lint cannot see through the API-level guard in onCreate, so the legacy
+    // registration is isolated here with the suppression scoped to this one
+    // call. It is unreachable on API 33+, and the Android 14 flag mandate
+    // does not apply below API 34.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun registerOtpReceiverLegacy(filter: IntentFilter) {
+        @Suppress("DEPRECATION")
+        registerReceiver(otpReceiver, filter)
     }
 
     // Full local conversion includes typo correction + phrase segmentation.
@@ -116,11 +127,15 @@ class FlickQImeService : InputMethodService() {
         englishPhraseSuggestions = OnlineSuggestionProvider()
 
         val otpFilter = IntentFilter(OtpNotificationListenerService.ACTION_OTP_AVAILABLE)
+        // Apps targeting Android 14 (API 34) must state the exported flag for
+        // non-system broadcasts. The flagged overload exists since API 33,
+        // so every API 33+ device registers with RECEIVER_NOT_EXPORTED and
+        // the unflagged legacy call below only ever runs on API 32 or lower,
+        // where the mandate does not exist.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(otpReceiver, otpFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(otpReceiver, otpFilter)
+            registerOtpReceiverLegacy(otpFilter)
         }
 
         val saved = Prefs.prefs(this).getString(Prefs.LAST_LANGUAGE, "ja") ?: "ja"

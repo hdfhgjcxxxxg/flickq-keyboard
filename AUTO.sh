@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-APP_NAME="FlickQ Keyboard 2.43.0"
+APP_NAME="FlickQ Keyboard 2.43.1"
 PACKAGE_NAME="com.flickq.keyboard.v2192"
 IME_ID="com.flickq.keyboard.v2192/com.flickq.keyboard.FlickQImeService"
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +16,7 @@ CMDLINE_SHA256="4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583
 DOWNLOAD_DIR="/storage/emulated/0/Download"
 TERMUX_DOWNLOAD_LINK="$HOME/storage/downloads"
 LOG_FILE="$HOME/FlickQ-build.log"
-APK_NAME="FlickQKeyboard-v2.43.0.apk"
+APK_NAME="FlickQKeyboard-v2.43.1.apk"
 VERIFY_FILE="$HOME/FlickQ-apk-verify.txt"
 
 exec > >(tee "$LOG_FILE") 2>&1
@@ -53,7 +53,7 @@ if [[ "${PREFIX:-}" != "/data/data/com.termux/files/usr" ]]; then
 fi
 
 printf '\n========================================\n'
-printf '  FlickQ Keyboard — ONE TAP BUILDER v2.43.0 CONVERSION ACCURACY 2 + LANDSCAPE\n'
+printf '  FlickQ Keyboard — ONE TAP BUILDER v2.43.1 CONVERSION ACCURACY 2 + LANDSCAPE\n'
 printf '========================================\n'
 printf 'Android 16対応。APKは /storage/emulated/0/Download へ直接保存し、保存後にサイズとSHA-256を再確認します。\n'
 
@@ -198,7 +198,7 @@ ok "Gradle署名済みAPK生成・ZIP整合性OK"
 step "10/11" "APKを検証してDownloadへ保存"
 : > "$VERIFY_FILE"
 {
-  echo "=== FlickQ APK Verification v2.43.0 ==="
+  echo "=== FlickQ APK Verification v2.43.1 ==="
   date
   echo
   echo "[1] ZIP test"
