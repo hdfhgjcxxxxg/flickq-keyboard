@@ -21,7 +21,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: sdkmanager "platforms;android-34"
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34"
       - name: Download verified 2.1T-token pretrained Japanese model
         run: bash tools/prepare_pretrained_lm.sh
       - run: gradle assembleDebug
