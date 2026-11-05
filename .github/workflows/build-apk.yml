@@ -4,8 +4,10 @@ on:
   push:
     branches: [ main, master ]
 
+
 permissions:
   contents: write
+
 
 jobs:
   build:
@@ -19,7 +21,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
       - run: sdkmanager "platforms;android-34"
       - name: Download verified 2.1T-token pretrained Japanese model
         run: bash tools/prepare_pretrained_lm.sh
