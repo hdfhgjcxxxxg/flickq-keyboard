@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-APP_NAME="FlickQ Keyboard 2.44.0"
+APP_NAME="FlickQ Keyboard 2.44.1"
 PACKAGE_NAME="com.flickq.keyboard.v2192"
 IME_ID="com.flickq.keyboard.v2192/com.flickq.keyboard.FlickQImeService"
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +16,7 @@ CMDLINE_SHA256="4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583
 DOWNLOAD_DIR="/storage/emulated/0/Download"
 TERMUX_DOWNLOAD_LINK="$HOME/storage/downloads"
 LOG_FILE="$HOME/FlickQ-build.log"
-APK_NAME="FlickQKeyboard-v2.44.0.apk"
+APK_NAME="FlickQKeyboard-v2.44.1.apk"
 VERIFY_FILE="$HOME/FlickQ-apk-verify.txt"
 
 exec > >(tee "$LOG_FILE") 2>&1
@@ -53,7 +53,7 @@ if [[ "${PREFIX:-}" != "/data/data/com.termux/files/usr" ]]; then
 fi
 
 printf '\n========================================\n'
-printf '  FlickQ Keyboard — ONE TAP BUILDER v2.44.0 CONVERSION ACCURACY 2 + LANDSCAPE\n'
+printf '  FlickQ Keyboard — ONE TAP BUILDER v2.44.1 CONVERSION ACCURACY 2 + LANDSCAPE\n'
 printf '========================================\n'
 printf 'Android 16対応。APKは /storage/emulated/0/Download へ直接保存し、保存後にサイズとSHA-256を再確認します。\n'
 
@@ -186,6 +186,11 @@ ok "LLM-jp 3 150M INT8 + tokenizer（完全オフライン推論用）"
 
 step "9/11" "署名済みDebug APKをGradleで生成"
 cd "$PROJECT_DIR"
+if [[ -s "$PROJECT_DIR/signing/flickq.keystore" && -s "$PROJECT_DIR/keystore.properties" ]]; then
+  ok "統一署名キーを使用します（CI・配布版と同じ署名で上書き更新できます）"
+else
+  echo "[WARN] 統一署名キー（signing/flickq.keystore）がありません。この端末のデバッグ署名で署名されるため、CI・配布版APKとは相互に上書きできません"
+fi
 rm -rf app/build
 "$GRADLE_HOME/bin/gradle" --no-daemon --console=plain --stacktrace \
   -Pandroid.aapt2FromMavenOverride="$PREFIX/bin/aapt2" \
@@ -198,7 +203,7 @@ ok "Gradle署名済みAPK生成・ZIP整合性OK"
 step "10/11" "APKを検証してDownloadへ保存"
 : > "$VERIFY_FILE"
 {
-  echo "=== FlickQ APK Verification v2.44.0 ==="
+  echo "=== FlickQ APK Verification v2.44.1 ==="
   date
   echo
   echo "[1] ZIP test"

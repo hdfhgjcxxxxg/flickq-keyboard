@@ -1,9 +1,21 @@
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Unified signing: when keystore.properties exists at the project root, every
+// build route (local, CI, Termux AUTO.sh) signs with the same FlickQ key, so
+// APKs overwrite-update each other regardless of where they were built.
+// Without the file, AGP's per-machine debug key is used as before.
+val flickqKeystorePropsFile = rootProject.file("keystore.properties")
+val flickqKeystoreProps = Properties()
+if (flickqKeystorePropsFile.exists()) {
+    flickqKeystorePropsFile.inputStream().use { flickqKeystoreProps.load(it) }
+}
+val flickqSigningEnabled = flickqKeystorePropsFile.exists()
 
 android {
     namespace = "com.flickq.keyboard"
@@ -13,16 +25,30 @@ android {
         applicationId = "com.flickq.keyboard.v2192"
         minSdk = 27
         targetSdk = 34
-        versionCode = 85
-        versionName = "2.44.0"
+        versionCode = 86
+        versionName = "2.44.1"
+    }
+
+    signingConfigs {
+        create("flickq") {
+            if (flickqSigningEnabled) {
+                storeFile = rootProject.file(flickqKeystoreProps.getProperty("storeFile"))
+                storePassword = flickqKeystoreProps.getProperty("storePassword")
+                keyAlias = flickqKeystoreProps.getProperty("keyAlias")
+                keyPassword = flickqKeystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         debug {
-            // Termux AUTO.sh builds this debug variant because AGP signs it itself (v2+).
+            // Termux AUTO.sh builds this debug variant; AGP signs it (v2+),
+            // with the unified FlickQ key when keystore.properties is present.
+            if (flickqSigningEnabled) signingConfig = signingConfigs.getByName("flickq")
         }
         release {
             // Release remains available for Android Studio/CI builds.
+            if (flickqSigningEnabled) signingConfig = signingConfigs.getByName("flickq")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

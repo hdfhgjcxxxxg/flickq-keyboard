@@ -11,3 +11,8 @@ app/src/main/assets/neural/tokenizer.json
 
 # Generated from pinned NAIST-JDIC by tools/prepare_large_dictionary.sh.
 app/src/main/assets/jp_naist_dictionary.tsv
+
+# Unified signing key: never commit. CI restores it from repository secrets;
+# the Termux ZIP carries a copy for the owner's own builds.
+keystore.properties
+signing/
