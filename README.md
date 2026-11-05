@@ -1,6 +1,6 @@
-# 現在の配布版: v2.43.1
+# 現在の配布版: v2.44.0
 
-v2.43.1 は Lint エラー（レシーバー登録のフラグ指定）の修正のみです。機能面は v2.43.0 と同一です。`CHANGES-v2.43.1.md` を参照。
+変換の第3弾です。文字言語モデルの重み付け見直し、候補プールの拡大、補助動詞（くれる・くる）のひらがな表記と日常語のコア辞書追加を行いました。`CHANGES-v2.44.0.md` を参照。
 
 # v2.41.1 (LagFix)
 
@@ -34,7 +34,7 @@ v2.39.1の日本語変換ラグを改修。最新の変更は `LATENCY-v2.39.2.m
 
 # FlickQ Keyboard v2.38.2
 
-`applicationId` は **`com.flickq.keyboard.v2192` 固定**、`versionCode` は **84**、`versionName` は **2.43.1** です。
+`applicationId` は **`com.flickq.keyboard.v2192` 固定**、`versionCode` は **85**、`versionName` は **2.44.0** です。
 
 ## v2.38.2 — 長文変換安定化 + 高精度日本語変換
 

@@ -1071,7 +1071,7 @@ class FluencyJapaneseEngine(context: Context) {
         // whose pieces are each a "second choice" (診て + もらいました) lose the
         // beam race to single-choice junk variants even though the full-scoring
         // stage would rank them correctly.
-        val completed = pruneBucket(buckets[reading.length] ?: mutableListOf(), maxOf(beamWidth, 64))
+        val completed = pruneBucket(buckets[reading.length] ?: mutableListOf(), maxOf(beamWidth, 96))
         completed.asSequence()
             .filter {
                 it.pos == reading.length &&
@@ -1208,15 +1208,15 @@ class FluencyJapaneseEngine(context: Context) {
         val contextTail = context.trimEnd { it in PUNCTUATION || it.isWhitespace() }
             .takeLastWhile { it !in PUNCTUATION }
         val wordContext = tokenizeContext(contextTail)
-        val refined = baseline.take(48).map { entry ->
+        val refined = baseline.take(64).map { entry ->
             if (cancelled()) return emptyList()
             val c = entry.candidate
             val characters = billionCharacterModel?.score(context, c.text)?.coerceIn(-3.0, 3.0) ?: 0.0
             val terms = c.termSurfaces.ifEmpty { tokenizeContext(c.text) }
             val words = billionWordModel?.score(wordContext, terms) ?: 0.0
-            entry.copy(score = entry.score + 0.15 * characters + 0.30 * words)
+            entry.copy(score = entry.score + 0.70 * characters + 0.30 * words)
         }.sortedWith(comparator)
-        val sorted = refined + baseline.drop(48)
+        val sorted = refined + baseline.drop(64)
         if (sorted.isEmpty()) return emptyList()
 
         val bestScore = sorted.first().score
@@ -2348,7 +2348,7 @@ class FluencyJapaneseEngine(context: Context) {
         private const val EXACT_MATCH_THRESHOLD = 0.1
         private const val MAX_CORRECTION_RANK = 1
         private const val NUM_CLOSE_MATCH_LIMIT = 1
-        private const val MAX_MULTI_TERM_RANK = 40
+        private const val MAX_MULTI_TERM_RANK = 56
         private const val MAX_PREFIX_RANK = 3
         private const val MAX_PARTIAL_RANK = 50
         private const val PARTIAL_PROBABILITY = 0.1
@@ -2377,8 +2377,8 @@ class FluencyJapaneseEngine(context: Context) {
         private const val SENTENCE_BEAM_WIDTH = 72
         private const val SENTENCE_NODE_EXPANSION_LIMIT = 48
         private const val SENTENCE_BUCKET_GROWTH_FACTOR = 3
-        private const val MAX_LONG_MULTI_TERM_RANK = 40
-        private const val MAX_SENTENCE_MULTI_TERM_RANK = 40
+        private const val MAX_LONG_MULTI_TERM_RANK = 56
+        private const val MAX_SENTENCE_MULTI_TERM_RANK = 56
         private const val MAX_MULTI_TERM_FALLBACK_CHARS = 2
         private const val MAX_LONG_FALLBACK_CHARS = 10
         private const val MAX_SENTENCE_FALLBACK_CHARS = 24
