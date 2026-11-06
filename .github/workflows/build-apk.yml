@@ -34,6 +34,8 @@ jobs:
             mkdir -p signing
             echo "$KEYSTORE_B64" | base64 -d > signing/flickq.keystore
             printf 'storeFile=signing/flickq.keystore\nstorePassword=%s\nkeyAlias=flickq\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
+            echo "Restored keystore sha256: $(sha256sum signing/flickq.keystore | cut -d' ' -f1)"
+            keytool -list -keystore signing/flickq.keystore -storepass "$STORE_PASSWORD" -alias flickq >/dev/null && echo "Keystore password check: OK" || { echo "Keystore password check: FAILED"; exit 1; }
             echo "Unified signing key restored from secrets."
           else
             echo "Signing secret not configured; falling back to the runner debug key."
