@@ -229,6 +229,7 @@ class FluencyJapaneseEngine(context: Context) {
             appendUnknownHeadPhrase(raw, r)
             appendMultiTerm(raw, r)
             appendPhrasePrefix(raw, r)
+            appendAuxiliarySurfaceVariants(raw)
         }
 
         val structured = raw.any {
@@ -236,6 +237,34 @@ class FluencyJapaneseEngine(context: Context) {
         }
         appendFallback(raw, r, structured)
         return raw
+    }
+
+    /**
+     * The lattice usually keeps only the best auxiliary surface per path, so
+     * in longer sentences the kanji auxiliary （貰う） crowds out the hiragana
+     * one （もらう） that standard orthography prefers after て/で. Mirror each
+     * affected multi-term candidate with its hiragana-auxiliary variant so
+     * the language models can choose between them.
+     */
+    private fun appendAuxiliarySurfaceVariants(raw: MutableList<Candidate>) {
+        val existing = raw.mapTo(HashSet()) { it.text }
+        val additions = ArrayList<Candidate>()
+        for (c in raw) {
+            if (c.kind != Kind.MULTI_TERM) continue
+            if (!c.text.contains("て貰") && !c.text.contains("で貰")) continue
+            val variantText = c.text.replace("て貰", "てもら").replace("で貰", "でもら")
+            if (variantText == c.text || variantText in existing) continue
+            existing += variantText
+            additions += c.copy(
+                text = variantText,
+                languageLogPrior = c.languageLogPrior - 0.05,
+                termSurfaces = c.termSurfaces.map {
+                    it.replace("て貰", "てもら").replace("で貰", "でもら")
+                },
+                sourceOrder = raw.size + additions.size
+            )
+        }
+        raw += additions
     }
 
     /**
@@ -906,6 +935,12 @@ class FluencyJapaneseEngine(context: Context) {
     private fun appendMultiTerm(out: MutableList<Candidate>, reading: String, preview: Boolean = false) {
         if (reading.length < 3) return
         val sentenceMode = reading.length >= SENTENCE_READING_THRESHOLD
+        // The length-normalized lattice prior exists so that long paths are
+        // not crushed by raw per-term sums, but the sentence threshold (18)
+        // left the common 12-17 kana band unnormalized. Apply the same
+        // normalization from the long-input threshold (12) for prior purposes
+        // only; beam widths and result limits keep the sentence threshold.
+        val priorNormalize = sentenceMode || reading.length >= LONG_READING_THRESHOLD
         val longInput = reading.length >= LONG_READING_THRESHOLD
         val beamWidth = when {
             preview -> 6
@@ -964,7 +999,7 @@ class FluencyJapaneseEngine(context: Context) {
             if (states.size <= width) return states
             return states.asSequence()
                 .sortedWith(
-                    compareByDescending<BeamState> { sentenceAwareLatticePrior(it, sentenceMode) }
+                    compareByDescending<BeamState> { sentenceAwareLatticePrior(it, priorNormalize) }
                         .thenBy { it.fallbackChars }
                         .thenBy { it.lexicalTerms }
                         .thenBy { it.sourceOrder }
@@ -1081,7 +1116,7 @@ class FluencyJapaneseEngine(context: Context) {
             }
             .distinctBy { it.text }
             .sortedWith(
-                compareByDescending<BeamState> { sentenceAwareLatticePrior(it, sentenceMode) }
+                compareByDescending<BeamState> { sentenceAwareLatticePrior(it, priorNormalize) }
                     .thenBy { it.fallbackChars }
                     .thenBy { it.sourceOrder }
             )
@@ -1093,7 +1128,7 @@ class FluencyJapaneseEngine(context: Context) {
                     reading = reading,
                     staticRank = index,
                     inputLogProbability = MULTI_TERM_INPUT_LOG_PROBABILITY,
-                    languageLogPrior = sentenceAwareLatticePrior(state, sentenceMode) +
+                    languageLogPrior = sentenceAwareLatticePrior(state, priorNormalize) +
                         if (hasWholeLexical) WHOLE_MATCH_SEGMENT_LOG_PENALTY else 0.0,
                     termCount = state.lexicalTerms,
                     termSurfaces = if (state.fallbackChars == 0) state.terms else emptyList(),
@@ -1139,7 +1174,11 @@ class FluencyJapaneseEngine(context: Context) {
                 text = katakana,
                 kind = Kind.KATAKANA,
                 reading = reading,
-                inputLogProbability = KATAKANA_LOG_PROBABILITY,
+                // Verbatim katakana intent gets less plausible with length:
+                // without a per-kana cost the flat -2.30 beat every real
+                // multi-term conversion of a long sentence.
+                inputLogProbability = KATAKANA_LOG_PROBABILITY -
+                    KATAKANA_LENGTH_PENALTY * maxOf(0, reading.length - 4),
                 sourceOrder = out.size
             )
         }
@@ -2399,6 +2438,7 @@ class FluencyJapaneseEngine(context: Context) {
         private const val MULTI_TERM_BOUNDARY_LOG_PROBABILITY = -0.10
         private const val MULTI_TERM_FALLBACK_LOG_PROBABILITY = -7.5
         private const val KATAKANA_LOG_PROBABILITY = -2.30
+        private const val KATAKANA_LENGTH_PENALTY = 0.55
         private const val STATIC_RANK_SCALE = 1.0
         private const val STATIC_SURFACE_WEIGHT = 0.12
         private const val USER_DICTIONARY_LOG_BONUS = 1.35

@@ -14,8 +14,11 @@ Termuxビルドがそれぞれ別のデバッグキーで署名していた）�
   - プロジェクト直下に keystore.properties がある場合、
     app/build.gradle.kts がそのキーで debug/release 両方を署名します。
     無い場合は従来通りAGPのデバッグキーです。
-  - CI（GitHub Actions）はリポジトリの Secrets からキーを復元して
-    署名します。キーファイル自体は Git に含めません（.gitignore 済み）。
+  - CI（GitHub Actions）は、リポジトリ内の専用リリース
+    （タグ signing-key）のアセットからキーを復元して署名します。
+    当初は Secrets 経由を試みましたが、長い Base64 値の転記が
+    安定しなかったため、この方式に切り替えました。
+    キーファイル自体は Git 履歴には含めません（.gitignore 済み）。
   - Termux ZIP には signing/flickq.keystore と keystore.properties を
     同梱し、AUTO.sh がそのまま使います（有無を画面にも表示します）。
 - 署名証明書 SHA-256 フィンガープリント:
