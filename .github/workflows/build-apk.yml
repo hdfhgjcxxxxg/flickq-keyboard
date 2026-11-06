@@ -24,16 +24,33 @@ jobs:
         run: bash tools/prepare_pretrained_lm.sh
       - name: Generate large Japanese dictionary
         run: bash tools/prepare_large_dictionary.sh
+      - name: Set up unified signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FLICKQ_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.FLICKQ_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.FLICKQ_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p signing
+            echo "$KEYSTORE_B64" | base64 -d > signing/flickq.keystore
+            printf 'storeFile=signing/flickq.keystore\nstorePassword=%s\nkeyAlias=flickq\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
+            echo "Unified signing key restored from secrets."
+          else
+            echo "Signing secret not configured; falling back to the runner debug key."
+          fi
       - run: gradle assembleDebug
+      - name: Print APK signing certificate
+        continue-on-error: true
+        run: keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA256:"
       - uses: actions/upload-artifact@v4
         with:
           name: FlickQKeyboard-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Attach APK to release v2.44.0
+      - name: Attach APK to release v2.44.1
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlickQKeyboard-v2.44.0.apk
-          sha256sum FlickQKeyboard-v2.44.0.apk | tee apk-sha256.txt
-          gh release upload v2.44.0 FlickQKeyboard-v2.44.0.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk FlickQKeyboard-v2.44.1.apk
+          sha256sum FlickQKeyboard-v2.44.1.apk | tee apk-sha256.txt
+          gh release upload v2.44.1 FlickQKeyboard-v2.44.1.apk --clobber
