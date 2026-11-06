@@ -26,19 +26,18 @@ jobs:
         run: bash tools/prepare_large_dictionary.sh
       - name: Set up unified signing key
         env:
-          KEYSTORE_B64: ${{ secrets.FLICKQ_KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
           STORE_PASSWORD: ${{ secrets.FLICKQ_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.FLICKQ_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p signing
-            echo "$KEYSTORE_B64" | base64 -d > signing/flickq.keystore
+          mkdir -p signing
+          if gh release download signing-key --pattern flickq.keystore --dir signing; then
             printf 'storeFile=signing/flickq.keystore\nstorePassword=%s\nkeyAlias=flickq\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
             echo "Restored keystore sha256: $(sha256sum signing/flickq.keystore | cut -d' ' -f1)"
             keytool -list -keystore signing/flickq.keystore -storepass "$STORE_PASSWORD" -alias flickq >/dev/null && echo "Keystore password check: OK" || { echo "Keystore password check: FAILED"; exit 1; }
-            echo "Unified signing key restored from secrets."
+            echo "Unified signing key restored from the signing-key release."
           else
-            echo "Signing secret not configured; falling back to the runner debug key."
+            echo "Signing key release not found; falling back to the runner debug key."
           fi
       - run: gradle assembleDebug
       - name: Print APK signing certificate
