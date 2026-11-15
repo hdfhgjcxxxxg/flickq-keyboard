@@ -49,11 +49,11 @@ jobs:
         with:
           name: FlickQKeyboard-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Attach APK to release v2.46.0
+      - name: Attach APK to release v2.47.0
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlickQKeyboard-v2.46.0.apk
-          sha256sum FlickQKeyboard-v2.46.0.apk | tee apk-sha256.txt
-          gh release upload v2.46.0 FlickQKeyboard-v2.46.0.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk FlickQKeyboard-v2.47.0.apk
+          sha256sum FlickQKeyboard-v2.47.0.apk | tee apk-sha256.txt
+          gh release upload v2.47.0 FlickQKeyboard-v2.47.0.apk --clobber
