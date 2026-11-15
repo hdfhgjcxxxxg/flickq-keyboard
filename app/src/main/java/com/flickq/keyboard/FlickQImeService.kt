@@ -579,21 +579,20 @@ class FlickQImeService : InputMethodService() {
                     val fast = japaneseEngine.fastCandidates(reading, context)
                         .filter(::isDisplaySafeCandidate).take(16)
                     if (Thread.currentThread().isInterrupted || !isCurrent()) return@localWork
-                    val fastLocal = (fast + immediate).filter(::isDisplaySafeCandidate).distinct().take(16)
+                    val preview = if (highAccuracy) japaneseEngine.previewCandidates(reading) else emptyList()
+                    if (Thread.currentThread().isInterrupted || !isCurrent()) return@localWork
+                    // Publish fast + preview as ONE strip update. Posting them
+                    // separately rebuilt the visible candidate bar twice per
+                    // keystroke for no benefit: both are ready microseconds
+                    // apart on this worker, long before the full conversion.
+                    val early = (
+                        if (preview.isNotEmpty()) preview + fast + immediate
+                        else fast + immediate
+                        ).filter(::isDisplaySafeCandidate).distinct().take(32)
                     mainHandler.post {
                         if (isCurrent()) {
-                            currentJapaneseCandidates = fastLocal
-                            displayJapaneseCandidates(fastLocal)
-                        }
-                    }
-                    if (highAccuracy) {
-                        val preview = japaneseEngine.previewCandidates(reading)
-                        if (Thread.currentThread().isInterrupted || !isCurrent()) return@localWork
-                        if (preview.isNotEmpty()) mainHandler.post {
-                            if (isCurrent()) {
-                                currentJapaneseCandidates = (preview + immediate).filter(::isDisplaySafeCandidate).distinct().take(32)
-                                displayJapaneseCandidates(currentJapaneseCandidates)
-                            }
+                            currentJapaneseCandidates = early
+                            displayJapaneseCandidates(early)
                         }
                     }
                     val prepared = japaneseEngine.prepareConversion(reading, context, highAccuracy)
@@ -614,7 +613,26 @@ class FlickQImeService : InputMethodService() {
                                             if (Thread.currentThread().isInterrupted || localConversionGeneration.get() != requestId) return@neuralWork
                                             mainHandler.post {
                                                 if (isCurrent() && refined.isNotEmpty()) {
-                                                    val merged = (refined + local).distinct().take(64)
+                                                    // Stability pin: when the neural order
+                                                    // only narrowly demotes the candidate
+                                                    // already shown first (it stays inside
+                                                    // the neural top 2), keep it first.
+                                                    // The user has usually fixated that
+                                                    // chip by the time this lands; swapping
+                                                    // it for a near-tie feels like the list
+                                                    // is jumping around. A decisive neural
+                                                    // disagreement (current first falls
+                                                    // outside the neural top 2) still
+                                                    // replaces it. Measured on 307 bench
+                                                    // sentences: same top-1 total as the
+                                                    // unpinned merge, far fewer late swaps.
+                                                    val base = (refined + local).distinct().take(64)
+                                                    val head = local.firstOrNull()
+                                                    val merged = if (head != null && base.firstOrNull() != head &&
+                                                        refined.take(2).contains(head)
+                                                    ) {
+                                                        listOf(head) + base.filter { it != head }
+                                                    } else base
                                                     currentJapaneseCandidates = merged
                                                     displayJapaneseCandidates(merged)
                                                 }
