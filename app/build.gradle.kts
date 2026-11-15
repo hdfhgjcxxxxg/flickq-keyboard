@@ -25,8 +25,8 @@ android {
         applicationId = "com.flickq.keyboard.v2192"
         minSdk = 27
         targetSdk = 34
-        versionCode = 88
-        versionName = "2.46.0"
+        versionCode = 89
+        versionName = "2.47.0"
     }
 
     signingConfigs {

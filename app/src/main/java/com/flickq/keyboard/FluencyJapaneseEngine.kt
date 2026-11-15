@@ -166,7 +166,28 @@ class FluencyJapaneseEngine(context: Context) {
     ): List<String> {
         val r = normalizeReading(reading)
         val context = normalizeContext(contextText)
-        return rankAndFilter(r, context, collectCandidates(r, highAccuracy)).take(FULL_RESULT_LIMIT)
+        return ensureFallbacks(rankAndFilter(r, context, collectCandidates(r, highAccuracy)).take(FULL_RESULT_LIMIT), r)
+    }
+
+    /**
+     * The ranked pool can saturate with kanji candidates and push the
+     * verbatim/katakana fallbacks past the result cap (こしょう lost its
+     * own hiragana form that way). The literal forms must always be
+     * reachable, so re-insert any missing one at the tail, displacing the
+     * lowest-ranked entry.
+     */
+    private fun ensureFallbacks(ranked: List<String>, reading: String): List<String> {
+        // An empty result means the request was interrupted; never resurrect it.
+        if (ranked.isEmpty()) return ranked
+        val missing = listOf(reading, toKatakana(reading)).distinct()
+            .filter { it.isNotBlank() && it !in ranked }
+        if (missing.isEmpty()) return ranked
+        val out = ranked.toMutableList()
+        for (fallback in missing) {
+            if (out.size >= FULL_RESULT_LIMIT) out.removeAt(out.lastIndex)
+            out += fallback
+        }
+        return out
     }
 
     /** Small phrase beam for first useful sentence candidates, before full ranking. */
@@ -193,7 +214,7 @@ class FluencyJapaneseEngine(context: Context) {
         val r = normalizeReading(reading)
         val context = normalizeContext(contextText)
         val raw = collectCandidates(r, highAccuracy)
-        val local = rankAndFilter(r, context, raw).take(FULL_RESULT_LIMIT)
+        val local = ensureFallbacks(rankAndFilter(r, context, raw).take(FULL_RESULT_LIMIT), r)
         val generated = LinkedHashMap<String, Candidate>()
         val retained = local.toHashSet()
         raw.forEach { if (it.text in retained) generated.putIfAbsent(it.text, it) }
@@ -230,6 +251,7 @@ class FluencyJapaneseEngine(context: Context) {
             appendMultiTerm(raw, r)
             appendPhrasePrefix(raw, r)
             appendAuxiliarySurfaceVariants(raw)
+            appendGohanSurfaceVariants(raw)
         }
 
         val structured = raw.any {
@@ -261,6 +283,47 @@ class FluencyJapaneseEngine(context: Context) {
                 termSurfaces = c.termSurfaces.map {
                     it.replace("て貰", "てもら").replace("で貰", "でもら")
                 },
+                sourceOrder = raw.size + additions.size
+            )
+        }
+        raw += additions
+    }
+
+    /**
+     * Meal compounds surface with the kanji ご飯/御飯 because those are the
+     * head surfaces of the ごはん lexicon entry, but the hiragana ごはん
+     * spelling is the modern standard for 〜ごはん compounds and can be
+     * missing entirely (晩ごはん was not generated at all: only 晩ご飯 and
+     * 晩御飯 were). Mirror each affected candidate with its ごはん variant
+     * so the language models can choose between them.
+     */
+    private fun appendGohanSurfaceVariants(raw: MutableList<Candidate>) {
+        val existing = raw.mapTo(HashSet()) { it.text }
+        val additions = ArrayList<Candidate>()
+        for (c in raw) {
+            if (c.kind != Kind.MULTI_TERM && c.kind != Kind.STATIC_EXACT) continue
+            val suffix = when {
+                c.text.endsWith("ご飯") -> "ご飯"
+                c.text.endsWith("御飯") -> "御飯"
+                else -> continue
+            }
+            val variantText = c.text.dropLast(suffix.length) + "ごはん"
+            if (variantText in existing) continue
+            existing += variantText
+            val surfaces = c.termSurfaces.toMutableList()
+            val lastIdx = surfaces.lastIndex
+            if (lastIdx >= 0) {
+                val last = surfaces[lastIdx]
+                surfaces[lastIdx] = when {
+                    last.endsWith("ご飯") || last.endsWith("御飯") -> last.dropLast(2) + "ごはん"
+                    last == c.text -> variantText
+                    else -> last
+                }
+            }
+            additions += c.copy(
+                text = variantText,
+                languageLogPrior = c.languageLogPrior - 0.05,
+                termSurfaces = surfaces,
                 sourceOrder = raw.size + additions.size
             )
         }
